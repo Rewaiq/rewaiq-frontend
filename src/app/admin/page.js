@@ -1,9 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Users, CheckSquare, Wallet, Music2, BarChart3, LogOut, ChevronRight, X, Check, TrendingUp, Coins, Settings, Zap } from 'lucide-react';
+import { Users, CheckSquare, Wallet, Music2, BarChart3, LogOut, ChevronRight, X, Check, TrendingUp, Coins, Settings, Zap, Compass } from 'lucide-react';
 import API from '@/lib/api';
 import Spinner from '@/components/Spinner';
+import AdminOpportunities from '@/components/admin/AdminOpportunities';
 
 export default function AdminPage() {
   const router = useRouter();
@@ -78,6 +79,7 @@ export default function AdminPage() {
     { id: 'cashouts', label: `Cashouts (${cashouts.length})`, icon: Wallet },
     { id: 'tracks', label: 'Tracks', icon: Music2 },
     { id: 'campaigns', label: `Campaigns (${campaigns.filter(c => c.status === 'pending').length})`, icon: Zap },
+    { id: 'opportunities', label: 'Opportunities', icon: Compass },
     { id: 'users', label: 'Users', icon: Users },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -372,6 +374,8 @@ export default function AdminPage() {
         )}
 
         {/* USERS */}
+        {tab === 'opportunities' && <AdminOpportunities />}
+
         {tab === 'users' && (
           users.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '60px 0', color: '#8A9BB0' }}>
