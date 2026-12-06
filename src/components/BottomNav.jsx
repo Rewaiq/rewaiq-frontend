@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import {
   Home,
   CheckSquare,
-  Music,
+  Compass,
   Wallet,
   User
 } from 'lucide-react';
@@ -23,11 +23,12 @@ const NAV_ITEMS = [
     icon: CheckSquare,
     path: '/home?tab=tasks',
   },
+  // Stream to Earn is suspended: hidden from navigation only. The /stream page and its backend remain.
   {
-    id: 'stream',
-    label: 'Stream',
-    icon: Music,
-    path: '/stream',
+    id: 'opportunities',
+    label: 'Opportunities',
+    icon: Compass,
+    path: '/opportunities',
   },
   {
     id: 'wallet',
@@ -102,7 +103,7 @@ export default function BottomNav({ active }) {
               flexDirection: 'column',
               alignItems: 'center',
               gap: 4,
-              padding: '8px 16px',
+              padding: '8px 8px',
               borderRadius: 16,
               border: 'none',
               cursor: 'pointer',
