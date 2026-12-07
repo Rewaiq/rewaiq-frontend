@@ -80,7 +80,7 @@ export default function AdminOpportunities() {
       const payload = { ...form };
       if (editingId) {
         const r = await API.put(`/api/opportunities/admin/${editingId}`, payload);
-        setMsg({ ok: true, text: r.data.verification_reset ? 'Saved. Verification was cleared because the organisation or application link changed. Verify again after checking.' : 'Changes saved' });
+        setMsg({ ok: true, text: r.data.verification_reset ? `Saved. Verification was cleared because the organisation or application link changed${r.data.unpublished ? ', and the listing was unpublished' : ''}. Verify it again before publishing.` : 'Changes saved' });
       } else {
         const payloadNew = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== ''));
         const r = await API.post('/api/opportunities/admin', payloadNew);
@@ -111,13 +111,22 @@ export default function AdminOpportunities() {
     a.push(B('edit', 'Edit', () => openForm(id)));
     a.push(<button key="prev" onClick={() => showPreview(id)} style={{ ...btn(), display: 'inline-flex', alignItems: 'center', gap: 4 }}><Eye size={12} />Preview</button>);
     if (s === 'draft') a.push(B('review', 'Send to review', () => patch(id, 'review')));
-    if (['draft', 'pending_review', 'archived', 'expired'].includes(s)) a.push(B('publish', 'Publish', () => patch(id, 'publish'), ['#1A7A4A', '#fff']));
+    if (['draft', 'pending_review', 'archived', 'expired'].includes(s)) {
+      a.push(o.is_verified
+        ? B('publish', 'Publish', () => patch(id, 'publish'), ['#1A7A4A', '#fff'])
+        : <button key="publish" disabled title="Verify this listing first" style={{ ...btn('rgba(255,255,255,0.04)', '#8A9BB0'), cursor: 'not-allowed' }}>Publish (verify first)</button>);
+    }
     if (['published', 'expired'].includes(s)) a.push(B('unpublish', 'Unpublish', () => patch(id, 'unpublish')));
     if (s === 'published') a.push(B('expire', 'Mark expired', () => patch(id, 'expire')));
     if (['draft', 'pending_review'].includes(s)) a.push(B('reject', 'Reject', () => setAsk({ title: 'Reject listing', label: 'Reason (required)', required: true, onSubmit: (reason) => patch(id, 'reject', { reason }) }), ['rgba(248,113,113,0.18)', '#F87171']));
     if (s !== 'archived') a.push(B('archive', 'Archive', () => patch(id, 'archive')));
     a.push(o.is_verified
-      ? B('verify', 'Remove verification', () => patch(id, 'verify', { verified: false }, 'Verification removed'))
+      ? B('verify', 'Remove verification', () => setAsk({
+          title: 'Remove verification',
+          label: s === 'published' ? 'Reason (required). This listing is live and will be unpublished.' : 'Reason (required)',
+          required: true,
+          onSubmit: (notes) => patch(id, 'verify', { verified: false, notes }),
+        }))
       : B('verify', 'Verify', () => setAsk({ title: 'Verify listing', label: 'What did you check? (required)', required: true, onSubmit: (notes) => patch(id, 'verify', { verified: true, notes }) }), ['rgba(74,158,255,0.2)', '#7ec8ff']));
     return a;
   };
@@ -165,7 +174,8 @@ export default function AdminOpportunities() {
 
       {view === 'form' && (
         <div style={{ background: '#0D1F3C', borderRadius: 14, padding: 16 }}>
-          <p style={{ margin: '0 0 14px', fontWeight: 700, color: '#fff', fontSize: 16 }}>{editingId ? `Edit listing #${editingId}` : 'New listing'}</p>
+          <p style={{ margin: '0 0 6px', fontWeight: 700, color: '#fff', fontSize: 16 }}>{editingId ? `Edit listing #${editingId}` : 'New listing'}</p>
+          <p style={{ margin: '0 0 14px', fontSize: 12, color: '#F0C040', lineHeight: 1.5 }}>A listing can only be published after an administrator verifies it. Changing the organisation or application link later removes the verification and takes the listing offline.</p>
           <Field label="Title *"><input value={form.title} onChange={set('title')} maxLength={200} style={input} /></Field>
           <Field label="Organisation or provider *"><input value={form.organisation} onChange={set('organisation')} maxLength={200} style={input} /></Field>
           <Field label="Category *"><select value={form.category} onChange={set('category')} style={input}>{CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>
@@ -267,6 +277,14 @@ function AskModal({ ask, onClose }) {
 }
 
 function PreviewModal({ o, onClose }) {
+  const [history, setHistory] = useState(null);
+  useEffect(() => {
+    let live = true;
+    API.get(`/api/opportunities/admin/${o.id}/verification-history`)
+      .then(r => { if (live) setHistory(r.data.history || []); })
+      .catch(() => { if (live) setHistory([]); });
+    return () => { live = false; };
+  }, [o.id]);
   const row = (k, v) => v ? <p style={{ margin: '0 0 8px', fontSize: 13, color: '#E2E8F0', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}><span style={{ color: '#8A9BB0' }}>{k}: </span>{v}</p> : null;
   return (
     <ModalShell title="Preview (what registered users see)" onClose={onClose}>
@@ -280,13 +298,22 @@ function PreviewModal({ o, onClose }) {
         <Pill color={STATUS_COLOR[o.status]}>{STATUS_LABEL[o.status]}</Pill>
         {o.is_verified ? <Pill color="#4ADE80" bg="rgba(26,122,74,0.18)">Verified</Pill> : <Pill color="#F0C040" bg="rgba(212,160,23,0.14)">Not verified</Pill>}
       </div>
-      {row('Deadline', o.deadline ? `${formatDate(o.deadline)} (${deadlineLabel(o)})` : 'None listed')}
+      {row('Deadline', o.deadline ? `${formatDate(o.deadline)}${o.is_expired ? ' (closed)' : (o.days_left != null ? ` (${o.days_left} days left)` : '')}` : 'None listed')}
       {row('Location', [o.location, o.work_mode && WORK_MODES[o.work_mode]].filter(Boolean).join(', '))}
       {row('Description', o.description)}{row('Eligibility', o.eligibility)}{row('Benefits', o.benefits)}{row('Payment details', o.compensation_details)}
       {row('Application URL', o.application_url)}{row('Contact', [o.contact_email, o.contact_phone].filter(Boolean).join(' · '))}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 10, paddingTop: 10 }}>
         <p style={{ margin: '0 0 6px', fontSize: 11, color: '#F0C040', fontWeight: 700 }}>ADMIN ONLY</p>
-        {row('Verification notes', o.verification_notes)}{row('Rejection reason', o.rejection_reason)}{row('Published', o.published_at ? formatDate(o.published_at) : 'Not published')}
+        {row('Latest verification notes', o.verification_notes)}
+        <p style={{ margin: '8px 0 4px', fontSize: 12, color: '#8A9BB0' }}>Verification history</p>
+        {history === null ? <p style={{ fontSize: 12, color: '#8A9BB0', margin: 0 }}>Loading...</p> : history.length === 0 ? <p style={{ fontSize: 12, color: '#8A9BB0', margin: 0 }}>No verification recorded yet.</p> : history.map(h => (
+          <div key={h.id} style={{ borderLeft: '2px solid rgba(255,255,255,0.12)', paddingLeft: 10, marginBottom: 8 }}>
+            <p style={{ margin: 0, fontSize: 12.5, color: '#fff', fontWeight: 600 }}>{({ verified: 'Verified', unverified: 'Verification removed', auto_cleared: 'Cleared after edit', backfill: 'Verified earlier' })[h.action]}{h.unpublished ? ' (listing unpublished)' : ''}</p>
+            <p style={{ margin: '2px 0 0', fontSize: 11.5, color: '#8A9BB0' }}>{h.actor_name || 'System'} · {formatDate(h.created_at)}</p>
+            {h.notes && <p style={{ margin: '3px 0 0', fontSize: 12, color: '#E2E8F0', overflowWrap: 'anywhere' }}>{h.notes}</p>}
+            <p style={{ margin: '3px 0 0', fontSize: 11, color: '#8A9BB0', overflowWrap: 'anywhere' }}>Checked: {h.organisation_snapshot} · {h.application_url_snapshot}</p>
+          </div>
+        ))}{row('Rejection reason', o.rejection_reason)}{row('Published', o.published_at ? formatDate(o.published_at) : 'Not published')}
       </div>
     </ModalShell>
   );
