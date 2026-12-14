@@ -2,6 +2,7 @@
 import { Inter, Montserrat } from 'next/font/google';
 import './globals.css';
 import GlobalLaunchAnnouncement from '@/components/GlobalLaunchAnnouncement';
+import MaintenanceGate from '@/components/MaintenanceGate';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
@@ -121,8 +122,10 @@ export default function RootLayout({ children }) {
       </head>
 
       <body className={`${inter.variable} ${montserrat.variable}`}>
-        {children}
-        <GlobalLaunchAnnouncement />
+        <MaintenanceGate>
+          {children}
+          <GlobalLaunchAnnouncement />
+        </MaintenanceGate>
       </body>
     </html>
   );

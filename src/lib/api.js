@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { MAINTENANCE_EVENT, isMaintenanceError } from './maintenance';
 
 const API = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL,
@@ -16,6 +17,9 @@ API.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.clear();
       window.location.href = '/login';
+    }
+    if (isMaintenanceError(error)) {
+      window.dispatchEvent(new Event(MAINTENANCE_EVENT));
     }
     return Promise.reject(error);
   }
