@@ -17,6 +17,7 @@ function RegisterContent() {
     phone: '',
     referral_code: '',
   });
+  const [marketingConsent, setMarketingConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -33,6 +34,7 @@ function RegisterContent() {
     try {
       await API.post('/api/auth/register', {
         ...form,
+        marketing_consent: marketingConsent,
         role: isArtist ? 'artist' : 'user',
       });
       localStorage.setItem('rewaiq_pending_email', form.email);
@@ -313,6 +315,17 @@ function RegisterContent() {
               </button>
             </div>
           </div>
+
+          {/* Optional marketing consent. Unticked by default; signing up does not imply it. */}
+          <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '4px 0 16px', color: '#8A9BB0', fontSize: 12, lineHeight: 1.5, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={marketingConsent}
+              onChange={(e) => setMarketingConsent(e.target.checked)}
+              style={{ marginTop: 2, width: 16, height: 16 }}
+            />
+            <span>Optional: email me Rewaiq news, offers and announcements. You can change this any time in your profile.</span>
+          </label>
 
           {/* Google SSO */}
           <button

@@ -24,6 +24,7 @@ import {
 import API from '@/lib/api';
 import BottomNav from '@/components/BottomNav';
 import Spinner from '@/components/Spinner';
+import MarketingConsentToggle from '@/components/MarketingConsentToggle';
 import InstallPrompt from '@/components/InstallPrompt';
 
 export default function ProfilePage() {
@@ -633,6 +634,7 @@ export default function ProfilePage() {
         </div>
       )}
 
+      <MarketingConsentToggle />
       <BottomNav active="profile" />
       <InstallPrompt />
 
